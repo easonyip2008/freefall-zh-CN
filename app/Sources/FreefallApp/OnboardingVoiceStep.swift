@@ -1,0 +1,191 @@
+import FreefallClient
+import FreefallCore
+import SwiftUI
+
+/// Step 3, Voice: the talk shortcut, then speech to text. The on-device
+/// models are the installer from Settings > Voice (`SpeechModels`): size,
+/// installed state, the recommended default, download progress and Cancel.
+/// Nothing downloads until the user picks a model, and nothing is bundled in
+/// the DMG; every file is checked against its SHA-256 by the brain before it
+/// counts. Continuing with no model is fine: speech then goes to the cloud,
+/// or the user types instead.
+extension OnboardingView {
+    @ViewBuilder var voiceStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Text(L10n.tr("Hold")).font(.system(.title3, weight: .semibold)).foregroundStyle(OB.ink)
+                if state.companion.talk == .defaultTalk {
+                    OBKeycap(text: "⌃ control")
+                    Text("+").font(.title3).foregroundStyle(OB.ink2)
+                    OBKeycap(text: "space")
+                } else {
+                    OBKeycap(text: state.companion.talk.display)
+                }
+                Text(L10n.tr("to talk, in any app.")).font(.system(.title3, weight: .semibold)).foregroundStyle(OB.ink)
+            }
+            .accessibilityElement(children: .ignore)
+            .obLabel(L10n.tr("Hold %@ to talk, in any app. Change it in Settings > Shortcuts.", state.companion.talk.words))
+
+            speechModelList
+
+            OBSwitch(title: L10n.tr("Also speak replies"), detail: L10n.tr("Off by default. Answers are always written on screen; this reads them out loud too."),
+                     isOn: $state.voiceOn, hint: L10n.tr("Turns spoken replies on or off. Answers stay written on screen either way."))
+            if state.voiceOn {
+                HStack(spacing: 12) {
+                    OBSegments(label: L10n.tr("Reply voice"), options: [(SpeechSettings.Engine.system, L10n.tr("On this Mac")), (.openai, "OpenAI")],
+                               selection: Binding(get: { state.voiceEngine }, set: { e in
+                                   state.voiceEngine = e
+                                   state.voiceName = ""
+                               }))
+                    Button { state.playTestReply() } label: {
+                        Label(L10n.tr("Play a test reply"), systemImage: "speaker.wave.2.fill").labelStyle(.titleAndIcon)
+                    }
+                    .buttonStyle(OBSecondaryButton())
+                    .obControl(L10n.tr("Play a test reply"), hint: L10n.tr("Speaks one sample line in the chosen voice. No microphone needed."))
+                }
+                Text(voiceNote).font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onAppear { if !isStatic { speech.refresh() } }
+    }
+
+    var voiceNote: String {
+        if state.voiceEngine == .system { return L10n.tr("Spoken on this Mac. Nothing leaves it.") }
+        return state.keyIsSaved("OPENAI_API_KEY")
+            ? L10n.tr("Each reply's text goes to OpenAI.") : L10n.tr("Needs an OpenAI key. Until then it speaks on this Mac.")
+    }
+
+    // MARK: Speech to text
+
+    @ViewBuilder var speechModelList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L10n.tr("Speech to text")).font(.system(.headline)).foregroundStyle(OB.ink)
+                .obLabel(L10n.tr("Speech to text")).accessibilityAddTraits(.isHeader)
+            if !speech.available {
+                Text(L10n.tr("On-device speech needs Python 3.12 or 3.13 in this brain. You can still use the cloud, or set it up later in Settings > Voice."))
+                    .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+            } else if speech.needsRuntime {
+                Text(L10n.tr("On-device speech is not part of this brain. Freefall.dmg includes it. You can still use the cloud."))
+                    .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(LocalSpeechModel.all.enumerated()), id: \.element.id) { i, m in
+                    if i > 0 { Rectangle().fill(OB.line).frame(height: 1).padding(.leading, 14) }
+                    speechRow(m)
+                }
+                Rectangle().fill(OB.line).frame(height: 1).padding(.leading, 14)
+                cloudRow
+            }
+            .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(OB.line, lineWidth: 1))
+            Text(speechNote).font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    var speechNote: String {
+        state.speechModel.isEmpty
+            ? L10n.tr("Nothing downloads until you pick a model. You can continue without one and pick it later in Settings > Voice.")
+            : L10n.tr("Your voice stays on this Mac, so Live mode stays off. The text of what you say still goes to your model.")
+    }
+
+    func speechRow(_ m: LocalSpeechModel) -> some View {
+        let s = speech.state(m.id)
+        let inUse = state.speechModel == m.id && s == .ready
+        return HStack(spacing: 12) {
+            Image(systemName: inUse ? "checkmark.circle.fill" : "waveform")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(inUse ? OB.accentText : OB.ink2)
+                .frame(width: 22).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(m.name).font(.system(.body, weight: .semibold)).foregroundStyle(OB.ink)
+                    Text(m.isDefault ? L10n.tr("Recommended · %@", m.size) : m.size).font(.callout).foregroundStyle(OB.ink2)
+                }
+                if case .downloading(let p) = s {
+                    HStack(spacing: 8) {
+                        OBProgressBar(value: p).frame(width: 180)
+                        Text(L10n.tr("Downloading %d%%", Int(p * 100))).font(.callout.monospacedDigit()).foregroundStyle(OB.ink2)
+                    }
+                } else if case .failed(let why) = s {
+                    Text(why).font(.callout).foregroundStyle(OB.ink).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(m.note).font(.callout).foregroundStyle(OB.ink2).lineLimit(1)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            speechAction(m, s, inUse: inUse)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder func speechAction(_ m: LocalSpeechModel, _ s: SpeechModelState, inUse: Bool) -> some View {
+        switch s {
+        case .checking, .unavailable:
+            if speech.available && !speech.needsRuntime && !isStatic { ProgressView().controlSize(.small) }
+        case .missing, .failed:
+            Button(s == .missing ? L10n.tr("Download") : L10n.tr("Try again")) { download(m) }
+                .buttonStyle(OBSecondaryButton())
+                .disabled(speech.working != nil || speech.needsRuntime || !speech.available)
+                .obControl(L10n.tr("Download %@", m.name), hint: L10n.tr("Downloads %@ once from Hugging Face, checks every file, then keeps your voice on this Mac", m.size))
+        case .downloading:
+            Button(L10n.tr("Cancel")) { speech.cancel() }
+                .buttonStyle(OBSecondaryButton())
+                .obControl(L10n.tr("Cancel download"), hint: L10n.tr("Stops the %@ download. Nothing half-downloaded is kept.", m.name))
+        case .ready:
+            if inUse {
+                OBStatusTag(on: true, onText: L10n.tr("In use")).obLabel(L10n.tr("%@: in use", m.name))
+            } else {
+                Button(L10n.tr("Use")) { state.speechModel = m.id }
+                    .buttonStyle(OBSecondaryButton())
+                    .obControl(L10n.tr("Use %@", m.name), hint: L10n.tr("Already on this Mac. Turns your speech into text here."))
+            }
+        }
+    }
+
+    func download(_ m: LocalSpeechModel) {
+        speech.install(m.id) { [state] in state.speechModel = m.id }
+    }
+
+    var cloudRow: some View {
+        let on = state.speechModel.isEmpty
+        return HStack(spacing: 12) {
+            Image(systemName: on ? "checkmark.circle.fill" : "cloud")
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(on ? OB.accentText : OB.ink2)
+                .frame(width: 22).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.tr("Cloud")).font(.system(.body, weight: .semibold)).foregroundStyle(OB.ink)
+                Text(L10n.tr("No download. Your voice goes with your request, to the companies you agreed to."))
+                    .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            if on {
+                OBStatusTag(on: true, onText: L10n.tr("In use")).obLabel(L10n.tr("Cloud speech to text: in use"))
+            } else {
+                Button(L10n.tr("Use")) { state.speechModel = "" }
+                    .buttonStyle(OBSecondaryButton())
+                    .obControl(L10n.tr("Use cloud speech to text"), hint: "Sends your voice with your request instead of keeping it on this Mac")
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+    }
+}
+
+/// A thin progress bar drawn in SwiftUI (so it also renders to PNG).
+struct OBProgressBar: View {
+    let value: Double
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(OB.line)
+                Capsule().fill(OB.action).frame(width: g.size.width * min(1, max(0, value)))
+            }
+        }
+        .frame(height: 6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.tr("Download progress"))
+        .accessibilityValue(L10n.tr("%d percent", Int(value * 100)))
+    }
+}
