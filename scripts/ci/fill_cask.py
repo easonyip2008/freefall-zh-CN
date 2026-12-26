@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 def fill(text: str, version: str, sha256: str) -> str:
-    if not re.fullmatch(r"\d+\.\d+\.\d+(?:[-.][0-9A-Za-z.]+)?", version):
+    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-zh-CN|[-.][0-9A-Za-z.]+)?", version):
         raise SystemExit(f"not a release version: {version!r}")
     if not re.fullmatch(r"[0-9a-f]{64}", sha256):
         raise SystemExit(f"not a SHA-256: {sha256!r}")

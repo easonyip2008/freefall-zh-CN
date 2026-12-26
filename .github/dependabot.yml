@@ -21,9 +21,17 @@ updates:
       day: monday
     cooldown:
       default-days: 14
+    # MCP 2.x removed APIs used by the brain/tests and adds dependencies
+    # not yet present in the hash locks. Upgrade deliberately after migration.
+    # This ignores only ordinary major version updates, not security updates.
+    ignore:
+      - dependency-name: "mcp"
+        update-types: ["version-update:semver-major"]
     groups:
       python:
         patterns: ["*"]
+        # Keep compatibility-sensitive updates in their own PRs.
+        exclude-patterns: ["mcp", "websockets", "onnxruntime", "mpmath"]
 
   - package-ecosystem: cargo
     directory: /clients
@@ -32,6 +40,12 @@ updates:
       day: monday
     cooldown:
       default-days: 14
+    # Windows 0.x minor releases can be breaking; 0.101 removed BSTR's
+    # Display implementation. Upgrade this crate in a dedicated migration.
+    ignore:
+      - dependency-name: "windows"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       rust:
         patterns: ["*"]
+        exclude-patterns: ["windows"]
