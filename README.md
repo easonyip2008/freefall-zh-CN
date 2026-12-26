@@ -21,7 +21,13 @@
   <img src="assets/freefall-hook-talk-small.gif" alt="Freefall 演示：使用语音指挥屏幕操作" width="420">
 </p>
 
-## 下载中文版本
+## Install / 下载与安装
+
+> **安全提示（Security）：** 中文汉化版是独立的非官方发布。上游原版的官方安全说明保留如下：
+>
+> The only official downloads are the release assets at [the upstream Freefall releases](https://github.com/walidboulanouar/freefall/releases) and the one-line installer from [walidboulanouar.github.io/freefall](https://walidboulanouar.github.io/freefall/) or [freefall.run](https://freefall.run). Check downloads against `SHA256SUMS` and report a look-alike repository or site in [upstream Issues](https://github.com/walidboulanouar/freefall/issues).
+
+### 下载中文版本
 
 **当前汉化发布版：v0.3.1-zh-CN（macOS Apple Silicon）**
 
@@ -31,6 +37,16 @@
 - 要求 macOS 14 或更高版本、Apple 芯片；不支持 Intel Mac。
 - 上游 Windows / Linux 客户端仍处于预览阶段，本仓库当前提供的中文安装包仅适用于上述 macOS 平台。
 - 请核对发布页的 SHA-256 校验值。上游官网及其一键安装命令下载的是原版，不是本仓库的汉化版。
+
+### 上游官方原版（非本汉化版）
+
+[下载官方 macOS DMG](https://github.com/walidboulanouar/freefall/releases/latest/download/Freefall-macOS.dmg)。仅在你明确要安装上游原版时使用其官方安装命令，并先检查安装来源：
+
+```bash
+curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh
+```
+
+**该安装命令不会下载本仓库的中文汉化版。**
 
 ## 安装和使用
 
