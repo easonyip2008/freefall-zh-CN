@@ -30,7 +30,9 @@ env:
 
 jobs:
   # A tag must name the version the tree says (pyproject.toml, which
-  # tests/test_version.py ties to every other copy). Otherwise the MSI takes
+  # tests/test_version.py ties to every other copy). The zh-CN publishing
+  # suffix identifies the localization, not a different source version.
+  # Otherwise the MSI takes
   # the tag's version while the app and the brain report the old one, and the
   # Mac updater keeps offering the release it is already running.
   version:
@@ -41,11 +43,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: The tag is v<pyproject.toml version>
+      - name: The tag is v<pyproject.toml version> or its zh-CN localization
         run: |
           want="v$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          if [ "$GITHUB_REF_NAME" != "$want" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match pyproject.toml ($want): bump the version files before tagging"
+          if [ "$GITHUB_REF_NAME" != "$want" ] && [ "$GITHUB_REF_NAME" != "${want}-zh-CN" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match pyproject.toml ($want or ${want}-zh-CN): bump the version files before tagging"
             exit 1
           fi
 

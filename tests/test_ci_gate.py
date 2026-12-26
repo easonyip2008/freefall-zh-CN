@@ -133,7 +133,9 @@ def test_release_fills_the_cask_version_and_sha256():
     cask = 'cask "freefall" do\n  version "0.0.0"\n  sha256 "' + "0" * 64 + '"\nend\n'
     out = fill(cask, "1.2.3", "ab" * 32)
     assert '  version "1.2.3"' in out and '  sha256 "' + "ab" * 32 + '"' in out
-    for bad in (("v1.2.3", "ab" * 32), ("1.2.3", "xyz"), ("1.2.3", "AB" * 32)):
+    localized = fill(cask, "1.2.3-zh-CN", "ab" * 32)
+    assert '  version "1.2.3-zh-CN"' in localized and '  sha256 "' + "ab" * 32 + '"' in localized
+    for bad in (("v1.2.3", "ab" * 32), ("1.2.3-zh-CN/other", "ab" * 32), ("1.2.3", "xyz"), ("1.2.3", "AB" * 32)):
         with pytest.raises(SystemExit):
             fill(cask, *bad)
     with pytest.raises(SystemExit):
@@ -146,6 +148,9 @@ def test_the_real_cask_can_be_filled():
         pytest.skip("no Homebrew cask in this tree")
     out = load_script("fill_cask").fill(cask.read_text(), "1.2.3", "cd" * 32)
     assert 'version "1.2.3"' in out and "0" * 64 not in out
+    localized = load_script("fill_cask").fill(cask.read_text(), "1.2.3-zh-CN", "cd" * 32)
+    assert 'version "1.2.3-zh-CN"' in localized and "0" * 64 not in localized
+    assert "github.com/easonyip2008/freefall-zh-CN/releases/download/" in localized
 
 
 def test_windows_skip_list_names_only_tests_that_exist():
